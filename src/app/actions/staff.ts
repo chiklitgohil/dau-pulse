@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { addInternalNote, assignIssue, changeStatus, dismissPossibleDuplicate, mergeIssues, reclassifyIssue } from '@/core/staff';
+import { addInternalNote, assignIssue, changeStatus, dismissPossibleDuplicate, editIssueText, mergeIssues, reclassifyIssue } from '@/core/staff';
 import { updateDepartmentEmail, updateUser } from '@/core/users';
 import { getDeps } from '@/lib/deps';
 import { requireStaff } from '@/lib/session';
@@ -58,6 +58,15 @@ export const reclassifyAction: FormAction = async (_prev, form) => {
   if (res.ok && leftQueue) redirect('/staff?moved=1');
   return res;
 };
+
+export const editTextAction: FormAction = async (_prev, form) =>
+  run(async () => {
+    const actor = await requireStaff();
+    const issueId = str(form, 'issueId') ?? '';
+    await editIssueText(await getDeps(), actor, { issueId, title: str(form, 'title') ?? '', summary: str(form, 'summary') ?? '' });
+    refresh(issueId);
+    return null;
+  });
 
 export const noteAction: FormAction = async (_prev, form) =>
   run(async () => {

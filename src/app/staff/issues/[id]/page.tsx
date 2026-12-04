@@ -13,6 +13,7 @@ import { requireStaff } from '@/lib/session';
 import { assignAction, changeStatusAction, dismissDuplicateAction, mergeAction, noteAction } from '@/app/actions/staff';
 import { ActionForm, SubmitButton } from '@/components/ActionForm';
 import { STATUS_LABEL, StatusBadge, UrgencyBadge, formatDateTime, issueCode, relativeTime } from '@/components/ui';
+import { EditText } from './EditText';
 import { ReclassifyForm } from './ReclassifyForm';
 
 export const metadata: Metadata = { title: 'Issue' };
@@ -59,8 +60,7 @@ export default async function StaffIssuePage({ params }: { params: Promise<{ id:
             </span>
           )}
         </div>
-        <h1 className="mt-2 text-xl font-bold text-slate-900">{issue.title}</h1>
-        <p className="mt-1 text-slate-700">{issue.summary}</p>
+        <EditText issueId={issue.id} title={issue.title} summary={issue.summary} canEdit={!merged} />
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
           <Fact label="Category" value={[d.categoryName, d.subcategoryName].filter(Boolean).join(' › ') || 'Uncategorised'} />
           <Fact label="Where" value={[d.locationName, issue.locationDetail].filter(Boolean).join(', ') || '—'} />
@@ -295,6 +295,7 @@ function describeEvent(type: string, data: Record<string, unknown>): string {
     case 'assigned':
       return data.assigneeName ? `assigned it to ${data.assigneeName}` : 'unassigned it';
     case 'reclassified':
+      if (data.edited === 'text') return 'edited the title and summary';
       return `changed the category${data.departmentChanged ? ' and moved it to another team' : ''}`;
     case 'comment':
       return 'added a note';

@@ -24,6 +24,7 @@ export async function Header() {
             <NavLink href="/board">Campus board</NavLink>
             <NavLink href="/my">My reports</NavLink>
             {staff && <NavLink href="/staff">Staff queue</NavLink>}
+            {admin && <NavLink href="/staff/admin/insights">Insights</NavLink>}
             {admin && <NavLink href="/staff/admin/people">People</NavLink>}
             {admin && <NavLink href="/staff/admin/outbox">Email log</NavLink>}
           </nav>

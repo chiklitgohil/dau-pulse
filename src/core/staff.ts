@@ -182,6 +182,46 @@ export async function reclassifyIssue(
   return { stillAccessible };
 }
 
+// ─── title / summary ────────────────────────────────────────────────────────
+
+export const editTextSchema = z.object({
+  issueId: z.uuid(),
+  title: z.string().trim().min(3, 'Title is too short.').max(100, 'Title is too long.'),
+  summary: z.string().trim().min(3, 'Summary is too short.').max(500, 'Summary is too long.'),
+});
+
+/** Staff fix the AI's title/summary (shown on the public board). Re-embeds so matching stays accurate. */
+export async function editIssueText(deps: Deps, actor: Actor, raw: z.input<typeof editTextSchema>) {
+  const input = editTextSchema.parse(raw);
+  let embedding: number[] | null = null;
+  try {
+    [embedding] = await deps.embedder.embed([input.summary]);
+  } catch {
+    // Keep the old embedding if the embedder is down.
+  }
+  await deps.db.transaction(async (tx) => {
+    const issue = await loadForStaff(tx, actor, input.issueId);
+    if (issue.title === input.title && issue.summary === input.summary) return;
+    await tx
+      .update(issues)
+      .set({
+        title: input.title,
+        summary: input.summary,
+        ...(embedding && !issue.isSensitive ? { embedding } : {}),
+        updatedAt: deps.now(),
+      })
+      .where(eq(issues.id, issue.id));
+    await tx.insert(issueEvents).values({
+      issueId: issue.id,
+      actorId: actor.id,
+      type: 'reclassified',
+      isPublic: false,
+      data: { edited: 'text', from: { title: issue.title, summary: issue.summary }, to: { title: input.title, summary: input.summary } },
+      createdAt: deps.now(),
+    });
+  });
+}
+
 // ─── comments ───────────────────────────────────────────────────────────────
 
 export async function addInternalNote(deps: Deps, actor: Actor, issueId: string, text: string) {
