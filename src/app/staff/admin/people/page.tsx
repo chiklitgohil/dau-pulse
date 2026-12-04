@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { departmentSeeds } from '@/config/taxonomy';
 import { getDb } from '@/db/client';
 import { listUsers } from '@/core/users';
 import { loadTaxonomy } from '@/core/taxonomy';
@@ -32,21 +33,42 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <h2 className="font-semibold">Team email addresses</h2>
         <p className="mt-1 text-sm text-slate-600">Each team gets a daily digest and instant alerts for urgent issues at this address.</p>
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
-          {taxonomy.departments.map((d) => (
-            <li key={d.id}>
-              <ActionForm action={updateDepartmentEmailAction} className="flex items-end gap-2">
-                <input type="hidden" name="departmentId" value={d.id} />
-                <div className="flex-1">
-                  <label htmlFor={`dept-${d.id}`} className="label">
-                    {d.name}
-                    {d.isSensitive && <span className="ml-1 text-xs font-normal text-violet-700">(confidential)</span>}
-                  </label>
-                  <input id={`dept-${d.id}`} name="email" type="email" defaultValue={d.email ?? ''} placeholder="team@dau.ac.in" className="input" />
-                </div>
-                <SubmitButton className="btn-secondary btn-sm mb-0.5">Save</SubmitButton>
-              </ActionForm>
-            </li>
-          ))}
+          {taxonomy.departments.map((d) => {
+            const seed = departmentSeeds.find((s) => s.slug === d.slug);
+            return (
+              <li key={d.id}>
+                <ActionForm action={updateDepartmentEmailAction} className="flex items-end gap-2">
+                  <input type="hidden" name="departmentId" value={d.id} />
+                  <div className="flex-1">
+                    <label htmlFor={`dept-${d.id}`} className="label">
+                      {d.name}
+                      {d.isSensitive && <span className="ml-1 text-xs font-normal text-violet-700">(confidential)</span>}
+                      {seed && (
+                        <span className="ml-1 text-xs font-normal text-slate-500">
+                          · {seed.kind === 'student-committee' ? 'SBG student committee' : 'institute office'}
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      id={`dept-${d.id}`}
+                      name="email"
+                      type="email"
+                      defaultValue={d.email ?? ''}
+                      placeholder={seed?.suggestedEmail ?? 'team@dau.ac.in'}
+                      className="input"
+                    />
+                    {!d.email && seed?.suggestedEmail && (
+                      <p className="hint">
+                        Public address on sbg.dau.ac.in: <span className="font-medium">{seed.suggestedEmail}</span>. Save it once the committee agrees
+                        to receive DAU Pulse email.
+                      </p>
+                    )}
+                  </div>
+                  <SubmitButton className="btn-secondary btn-sm mb-0.5">Save</SubmitButton>
+                </ActionForm>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

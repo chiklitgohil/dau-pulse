@@ -35,6 +35,8 @@ Related docs:
 | 2026-12-04 | **When the AI is down, the student must answer "Is this about how a person is treating you or someone else?"** Yes sends it to the grievance committee. Unclassified reports stay **off the board and out of matching** until the backfill classifies them (`issues.awaiting_ai`) | On fresh held-out messages the keywords alone caught only **1/13** sensitive reports. Raw text can also name other people |
 | 2026-12-04 | The grievance category always means sensitive (`aiSaysSensitive()`) | The eval caught the model picking "grievance" without setting `isSensitive` |
 | 2026-12-04 | Duplicate thresholds `strongMatch 0.91`, `possibleMatch 0.85` | Measured on 2,098 pairs; see §3 |
+| 2026-12-05 | **Taxonomy aligned with the SBG's 8 student committees** (sbg.dau.ac.in/clubs-committees): Hostel Management, Cafeteria Management, Tech Support, Academic, Student Placement Cell, Sports, Cultural, Annual Festival; "Other" goes to the SBG. **Hostel repairs now go to the HMC**, as its own description says it reports and follows up hostel maintenance. Institute offices (Estate outside hostels, Security, Medical Centre, Grievance & Anti-Ragging) cover what no committee does | The user pointed to the SBG site as the source of truth for committees. This supersedes the 2026-11-20 "who fixes it" placeholder |
+| 2026-12-05 | Committee addresses from the SBG site are **suggestions only** (shown on the People page), never seeded as live email targets. Demo data uses `example.com` and refuses to run with SMTP | So that test or demo data can never email real committees or students |
 
 ## 3. Current state
 
@@ -134,7 +136,12 @@ Later, roughly by value:
 
 ## 6. Open questions for the college (they block launch, not code)
 
-1. **Taxonomy:** which teams exist, what each one owns, and the real building names students use. Edit `src/config/taxonomy.ts`, then run `npm run db:seed`.
+1. **Taxonomy:** the student-committee side is now based on the SBG site (2026-12-05). Still to confirm:
+   - **Institute offices** for what no committee covers: who handles repairs outside hostels (Estate?), security, the medical centre, grievances / anti-ragging / ICC.
+   - **Whether each committee wants to receive DAU Pulse email** at its public address.
+   - **The real building and hostel names** students use. The SBG site lists none, so `locationSeeds` is still a placeholder.
+
+   Edit `src/config/taxonomy.ts`, then run `npm run db:seed`.
 2. **Grievance committee:** who's on it, how anonymous reports are handled, and whether admins should ever see sensitive issues (currently: no).
 3. **Accounts the college must own:** Google Cloud project (OAuth client + paid Gemini key), Postgres host, app host and domain, an SMTP mailbox like `pulse@dau.ac.in`.
 4. **Sponsor:** someone in administration (Dean of Students / Registrar) who requires teams to use the queue.

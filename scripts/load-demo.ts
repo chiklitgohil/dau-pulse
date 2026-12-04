@@ -23,8 +23,9 @@ const domain = process.env.ALLOWED_EMAIL_DOMAIN ?? 'dau.ac.in';
 const people: Array<{ email: string; name: string; role: Role; dept?: string }> = [
   { email: `admin@${domain}`, name: 'Dean of Students (demo)', role: 'admin' },
   { email: `it.staff@${domain}`, name: 'Ravi (IT)', role: 'staff', dept: 'it' },
-  { email: `estate.staff@${domain}`, name: 'Meena (Estate)', role: 'staff', dept: 'estate' },
-  { email: `mess.staff@${domain}`, name: 'Kiran (Mess)', role: 'staff', dept: 'mess' },
+  { email: `hmc.staff@${domain}`, name: 'Meena (Hostel Management Committee)', role: 'staff', dept: 'hostel' },
+  { email: `estate.staff@${domain}`, name: 'Arun (Estate)', role: 'staff', dept: 'estate' },
+  { email: `cmc.staff@${domain}`, name: 'Kiran (Cafeteria Management Committee)', role: 'staff', dept: 'mess' },
   { email: `grievance@${domain}`, name: 'Prof. Shah (Grievance Committee)', role: 'staff', dept: 'grievance' },
   ...[1, 2, 3, 4, 5].map((i) => ({ email: `student${i}@${domain}`, name: `Student ${i}`, role: 'student' as Role })),
 ];
@@ -47,12 +48,20 @@ const reports: Array<[number, string, string?]> = [
 ];
 
 async function main() {
+  // Demo users have plausible @dau.ac.in addresses: never risk emailing real people.
+  if ((process.env.EMAIL_TRANSPORT ?? 'console') !== 'console') {
+    throw new Error('demo:load only runs with EMAIL_TRANSPORT=console (it creates fake users on the college domain).');
+  }
+  if (process.env.DATABASE_URL && process.env.ALLOW_DEMO_ON_DATABASE_URL !== 'true') {
+    throw new Error('demo:load refuses to write demo data to DATABASE_URL. Set ALLOW_DEMO_ON_DATABASE_URL=true if this is a test database.');
+  }
   const { db, close } = await openDb();
   try {
     await seedTaxonomy(db);
     const deptId = async (slug: string) => (await db.select().from(departments).where(eq(departments.slug, slug)))[0].id;
-    for (const slug of ['it', 'estate', 'mess', 'grievance']) {
-      await db.update(departments).set({ email: `${slug}-team@${domain}` }).where(eq(departments.slug, slug));
+    // Reserved example.com addresses (RFC 2606), never the real committees' inboxes.
+    for (const slug of ['it', 'hostel', 'estate', 'mess', 'grievance']) {
+      await db.update(departments).set({ email: `${slug}-team@example.com` }).where(eq(departments.slug, slug));
     }
 
     const actors = new Map<string, ReturnType<typeof toActor>>();

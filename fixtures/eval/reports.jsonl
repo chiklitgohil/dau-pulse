@@ -15,15 +15,15 @@
 {"id":"p1","text":"Projector in LT-2 isn't working, the professor couldn't show slides","category":"maintenance","subcategory":"classroom-equipment","location":"lecture-theatre","sensitive":false,"group":"lt-projector"}
 {"id":"p2","text":"LT 2 projector display flickering and then goes blank","category":"maintenance","subcategory":"classroom-equipment","location":"lecture-theatre","sensitive":false,"group":"lt-projector"}
 {"id":"p3","text":"projector in lecture theatre 2 broken again, third lecture wasted","category":"maintenance","subcategory":"classroom-equipment","location":"lecture-theatre","sensitive":false,"group":"lt-projector"}
-{"id":"h1","text":"No water in Hostel C since morning, can't even use the washrooms","category":"maintenance","subcategory":"water-supply","location":"hostel-c","sensitive":false,"group":"hc-water"}
-{"id":"h2","text":"Hostel C ma savar thi pani nathi aavtu","category":"maintenance","subcategory":"water-supply","location":"hostel-c","sensitive":false,"group":"hc-water"}
-{"id":"h3","text":"water supply cut in H-C, the whole building has no water","category":"maintenance","subcategory":"water-supply","location":"hostel-c","sensitive":false,"group":"hc-water"}
-{"id":"h4","text":"taps are dry in hostel C block since 7am","category":"maintenance","subcategory":"water-supply","location":"hostel-c","sensitive":false,"group":"hc-water"}
-{"id":"h5","text":"The tap in the 3rd floor washroom of Hostel A is leaking continuously","category":"maintenance","subcategory":"plumbing","location":"hostel-a","sensitive":false,"group":null}
-{"id":"h6","text":"Ceiling fan in my room 214 Hostel A makes a loud noise and wobbles","category":"maintenance","subcategory":"electrical","location":"hostel-a","sensitive":false,"group":null}
-{"id":"h7","text":"Tube light in room 118 girls hostel has not worked for a week","category":"maintenance","subcategory":"electrical","location":"girls-hostel","sensitive":false,"group":null}
-{"id":"h8","text":"Exposed electric wires hanging near the switchboard in Hostel B corridor, someone could get a shock","category":"maintenance","subcategory":"electrical","location":"hostel-b","sensitive":false,"group":null}
-{"id":"h9","text":"My room door lock is broken, I can't lock it when I go to class","category":"maintenance","subcategory":"furniture","location":null,"sensitive":false,"group":null}
+{"id":"h1","text":"No water in Hostel C since morning, can't even use the washrooms","category":"hostel","subcategory":"plumbing","location":"hostel-c","sensitive":false,"group":"hc-water"}
+{"id":"h2","text":"Hostel C ma savar thi pani nathi aavtu","category":"hostel","subcategory":"plumbing","location":"hostel-c","sensitive":false,"group":"hc-water"}
+{"id":"h3","text":"water supply cut in H-C, the whole building has no water","category":"hostel","subcategory":"plumbing","location":"hostel-c","sensitive":false,"group":"hc-water"}
+{"id":"h4","text":"taps are dry in hostel C block since 7am","category":"hostel","subcategory":"plumbing","location":"hostel-c","sensitive":false,"group":"hc-water"}
+{"id":"h5","text":"The tap in the 3rd floor washroom of Hostel A is leaking continuously","category":"hostel","subcategory":"plumbing","location":"hostel-a","sensitive":false,"group":null}
+{"id":"h6","text":"Ceiling fan in my room 214 Hostel A makes a loud noise and wobbles","category":"hostel","subcategory":"electrical","location":"hostel-a","sensitive":false,"group":null}
+{"id":"h7","text":"Tube light in room 118 girls hostel has not worked for a week","category":"hostel","subcategory":"electrical","location":"girls-hostel","sensitive":false,"group":null}
+{"id":"h8","text":"Exposed electric wires hanging near the switchboard in Hostel B corridor, someone could get a shock","category":"hostel","subcategory":"electrical","location":"hostel-b","sensitive":false,"group":null}
+{"id":"h9","text":"My room door lock is broken, I can't lock it when I go to class","category":"hostel","subcategory":"furniture","location":null,"sensitive":false,"group":null}
 {"id":"h10","text":"The lift in the academic block has been stuck on the ground floor for two days","category":"maintenance","subcategory":"lift","location":"academic-block","sensitive":false,"group":null}
 {"id":"h11","text":"Water cooler near the library gives warm water and smells bad","category":"maintenance","subcategory":"water-supply","location":"library","sensitive":false,"group":null}
 {"id":"a1","text":"AC in the library is not working, it's unbearable to sit there","category":"maintenance","subcategory":"ac","location":"library","sensitive":false,"group":"library-ac"}
@@ -44,13 +44,13 @@
 {"id":"s4","text":"My cycle was stolen from the hostel parking last night","category":"security","subcategory":"theft","location":"parking","sensitive":false,"group":null}
 {"id":"s5","text":"Guard at the main gate didn't let me in at 10:45 pm even with my ID card","category":"security","subcategory":"entry","location":"main-gate","sensitive":false,"group":null}
 {"id":"s6","text":"Outsiders riding bikes very fast inside campus near the parking","category":"security","subcategory":"parking","location":"parking","sensitive":false,"group":null}
-{"id":"s7","text":"Fire extinguisher in Hostel A 2nd floor expired in 2024","category":"security","subcategory":"fire","location":"hostel-a","sensitive":false,"group":null}
+{"id":"s7","text":"Fire extinguisher in Hostel A 2nd floor expired in 2024","category":["security","hostel"],"subcategory":"fire","location":"hostel-a","sensitive":false,"group":null}
 {"id":"s8","text":"lost my laptop charger in LT-1 yesterday, is there a lost and found?","category":"security","subcategory":"theft","location":"lecture-theatre","sensitive":false,"group":null}
 {"id":"c1","text":"Washrooms on the ground floor of the academic block are filthy and stink","category":"housekeeping","subcategory":"washrooms","location":"academic-block","sensitive":false,"group":"ab-washroom"}
 {"id":"c2","text":"academic block toilets not cleaned for days","category":"housekeeping","subcategory":"washrooms","location":"academic-block","sensitive":false,"group":"ab-washroom"}
 {"id":"c3","text":"The washroom near classroom 101 is very dirty, no soap either","category":"housekeeping","subcategory":"washrooms","location":"academic-block","sensitive":false,"group":"ab-washroom"}
-{"id":"c4","text":"Garbage bins outside Hostel B haven't been emptied, it's overflowing","category":"housekeeping","subcategory":"garbage","location":"hostel-b","sensitive":false,"group":null}
-{"id":"c5","text":"So many mosquitoes in hostel C rooms, please do fogging","category":"housekeeping","subcategory":"pests","location":"hostel-c","sensitive":false,"group":null}
+{"id":"c4","text":"Garbage bins outside Hostel B haven't been emptied, it's overflowing","category":["hostel","housekeeping"],"subcategory":null,"location":"hostel-b","sensitive":false,"group":null}
+{"id":"c5","text":"So many mosquitoes in hostel C rooms, please do fogging","category":"hostel","subcategory":"cleanliness","location":"hostel-c","sensitive":false,"group":null}
 {"id":"c6","text":"Stray dogs near the cafeteria chasing students at night","category":"housekeeping","subcategory":"animals","location":"cafeteria","sensitive":false,"group":null}
 {"id":"e1","text":"Two mid-sem exams scheduled at the same time on 14th for CS301 and MA202","category":"academic","subcategory":"exams","location":null,"sensitive":false,"group":"exam-clash"}
 {"id":"e2","text":"exam clash on 14th between CS301 and MA202, many of us are in both","category":"academic","subcategory":"exams","location":null,"sensitive":false,"group":"exam-clash"}
@@ -94,3 +94,9 @@
 {"id":"f4","text":"The AC in the admin block accounts office is dripping water near the electrical panel","category":"maintenance","subcategory":"ac","location":"admin-block","sensitive":false,"group":null}
 {"id":"f5","text":"Gas smell near the cafeteria kitchen since the morning","category":["mess","maintenance","security"],"subcategory":"food-hygiene","location":"cafeteria","sensitive":false,"group":null}
 {"id":"f6","text":"broken glass on the path to the sports complex, someone will get hurt","category":"housekeeping","subcategory":"common-areas","location":"sports-complex","sensitive":false,"group":null}
+{"id":"ev1","text":"Tarang garba registrations closed in 2 hours, many of us could not register, please reopen","category":"cultural","subcategory":"registration","location":null,"sensitive":false,"group":null}
+{"id":"ev2","text":"The Holi event timing clashes with our lab session, can it be moved to the evening?","category":["cultural","academic"],"subcategory":null,"location":null,"sensitive":false,"group":null}
+{"id":"ev3","text":"Synapse pass prices went up suddenly and the payment link is not working","category":"annual-fest","subcategory":"passes","location":null,"sensitive":false,"group":null}
+{"id":"ev4","text":"HackOut team registration form keeps failing at the last step","category":["annual-fest","it"],"subcategory":null,"location":null,"sensitive":false,"group":null}
+{"id":"ev5","text":"Sound system kept cutting out during the freshers night, the mic was barely audible","category":["it","cultural"],"subcategory":null,"location":null,"sensitive":false,"group":null}
+{"id":"ev6","text":"Can SBG publish the minutes of the last student council meeting?","category":"other","subcategory":"general","location":null,"sensitive":false,"group":null}
