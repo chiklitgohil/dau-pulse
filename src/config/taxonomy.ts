@@ -71,7 +71,7 @@ export const categorySeeds: CategorySeed[] = [
     name: 'Cleanliness & Housekeeping',
     department: 'estate',
     description:
-      'Dirty or unhygienic common areas, washrooms, garbage not collected, pests (rats, cockroaches, mosquitoes), stray animals. NOT food hygiene in the mess (Mess & Cafeteria).',
+      'Dirty or unhygienic common areas, washrooms, garbage not collected, pests (rats, cockroaches, mosquitoes) in rooms and common areas, stray animals. NOT anything in a kitchen, mess, canteen or food counter, including pests there (Mess & Cafeteria).',
     requiresLocation: true,
     subcategories: [
       { slug: 'washrooms', name: 'Washrooms' },
@@ -116,7 +116,7 @@ export const categorySeeds: CategorySeed[] = [
     name: 'Mess & Cafeteria',
     department: 'mess',
     description:
-      'Food quality or taste, food hygiene (hair/insects in food, dirty plates), mess timings, menu, pricing at the cafeteria or canteen, staff behaviour at food outlets.',
+      'Food quality or taste, food hygiene (hair/insects in food, dirty plates, pests in the kitchen or food area), mess timings, menu, pricing at the cafeteria or canteen, staff behaviour at food outlets.',
     requiresLocation: true,
     subcategories: [
       { slug: 'food-quality', name: 'Food quality / taste' },

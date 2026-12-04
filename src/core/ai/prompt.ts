@@ -36,7 +36,7 @@ How to fill the fields:
 - title: at most 60 characters, English, e.g. "Wi-Fi down in Hostel B", "Cold food at the mess".
 - categorySlug: the team that has to FIX the problem, from the list below. If there are several problems, use the main one. Use "${UNKNOWN}" only if this is not a campus issue at all or makes no sense.
 - subcategorySlug: one of the chosen category's subcategories, written "category/sub". "${NONE}" if none fits.
-- locationSlug: the campus place mentioned, matched against the names and aliases below (case-insensitive, any language). "${NONE}" if no listed place is mentioned. Never guess a place that isn't stated.
+- locationSlug: the campus place where the problem physically is, matched against the names and aliases below (case-insensitive, any language). "${NONE}" if the report does not name a place. Do not infer a place from a course code, a room number alone, a person's job (e.g. counsellor, warden), or a rule that applies to a group of people (e.g. "girls' in-time"). Never guess.
 - locationDetail: extra detail such as room number or floor ("room 214, 2nd floor"), or "" if none.
 - severity: "low" = inconvenience; "medium" = disrupts daily life or studies; "high" = major disruption, or risk of damage.
 - safetyRisk: true if someone could get hurt (exposed wires, fire, gas smell, flooding near electrics, medical emergency, violence, unsafe structure).

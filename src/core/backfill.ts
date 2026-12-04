@@ -1,6 +1,6 @@
-import { and, asc, cosineDistance, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, cosineDistance, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { issueEvents, issues, reports, type ReportAi } from '@/db/schema';
-import { alertDepartment } from './intake';
+import { aiSaysSensitive, alertDepartment } from './intake';
 import { redactPersonalData } from './redact';
 import { checkTripwire } from './sensitive';
 import { nextDueAt } from './sla';
@@ -31,7 +31,8 @@ export async function backfillMissingAi(deps: Deps, limit = 10): Promise<{ enric
         eq(issues.isSensitive, false),
         isNull(issues.mergedIntoId),
         inArray(issues.status, ['open', 'in_progress']),
-        gt(issues.createdAt, since),
+        // Issues hidden from the board while awaiting the AI are retried however old they are.
+        or(eq(issues.awaitingAi, true), gt(issues.createdAt, since)),
         // Only those whose first report recorded an AI failure.
         sql`exists (select 1 from ${reports} r where r.issue_id = ${issues.id} and r.ai ? 'error')`,
       ),
@@ -57,7 +58,7 @@ export async function backfillMissingAi(deps: Deps, limit = 10): Promise<{ enric
       const redacted = redactPersonalData(first.text);
       const c = await deps.classifier.classify(redacted, taxonomy);
       const tripwire = checkTripwire(first.text);
-      const sensitive = c.isSensitive || tripwire.sensitive;
+      const sensitive = aiSaysSensitive(c) || tripwire.sensitive;
       const [embedding] = sensitive ? [null] : await deps.embedder.embed([c.summary]);
 
       await db.transaction(async (tx) => {
@@ -87,6 +88,7 @@ export async function backfillMissingAi(deps: Deps, limit = 10): Promise<{ enric
             .set({
               isSensitive: true,
               isConfidential: true,
+              awaitingAi: false,
               categoryId: cat.id,
               subcategoryId: null,
               departmentId: cat.departmentId,
@@ -127,6 +129,7 @@ export async function backfillMissingAi(deps: Deps, limit = 10): Promise<{ enric
                 isNotNull(issues.embedding),
                 isNull(issues.mergedIntoId),
                 eq(issues.isSensitive, false),
+                eq(issues.awaitingAi, false),
                 inArray(issues.status, ['open', 'in_progress']),
                 issue.categoryId ? eq(issues.categoryId, issue.categoryId) : undefined,
               ),
@@ -146,6 +149,7 @@ export async function backfillMissingAi(deps: Deps, limit = 10): Promise<{ enric
             dueAt: nextDueAt(issue.createdAt, urgency, issue.dueAt),
             embedding: embedding ?? issue.embedding,
             possibleDuplicateOfId,
+            awaitingAi: false, // now has a neutral AI summary: may appear on the board
             updatedAt: now,
           })
           .where(eq(issues.id, id));

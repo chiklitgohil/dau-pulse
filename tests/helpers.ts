@@ -56,6 +56,8 @@ const defaultRules: Rule[] = [
     result: { categorySlug: 'hostel', subcategorySlug: 'warden', locationSlug: 'hostel-a', title: 'Seniors in room', summary: 'Seniors came to the room.', isSensitive: true },
   },
   { match: /asdf|vague/i, result: { categorySlug: 'other', subcategorySlug: 'general', confidence: 0.2 } },
+  // Seen in the real eval: the model files it under grievance but does not set isSensitive.
+  { match: /shouting match/i, result: { categorySlug: 'grievance', subcategorySlug: 'other', locationSlug: 'mess', isSensitive: false } },
 ];
 
 /**

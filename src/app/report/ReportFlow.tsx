@@ -130,18 +130,25 @@ function Review({
   const [locationDetail, setLocationDetail] = useState(analysis.locationDetail ?? '');
   const [isAnonymous, setAnonymous] = useState(false);
   const [isConfidential, setConfidential] = useState(false);
+  // Asked only when the AI was down (mirrors needsConductQuestion() on the server).
+  const askConduct = !analysis.aiAvailable && !analysis.isSensitive;
+  const [aboutConduct, setAboutConduct] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const category = options.categories.find((c) => c.slug === categorySlug);
-  const sensitive = analysis.isSensitive || !!category?.isSensitive;
+  const forcedSensitive = analysis.isSensitive || aboutConduct === true;
+  const effectiveCategorySlug = forcedSensitive ? (sensitiveCategory?.slug ?? categorySlug) : categorySlug;
+  const category = options.categories.find((c) => c.slug === effectiveCategorySlug);
+  const sensitive = forcedSensitive || !!category?.isSensitive;
   const needsLocation = !!category?.requiresLocation && !sensitive;
   const needsDetail = locationSlug === options.otherLocationSlug;
-  const canSubmit = !!category && (!needsLocation || !!locationSlug) && (!needsDetail || locationDetail.trim().length > 0);
+  const conductAnswered = !askConduct || aboutConduct !== null;
+  const canSubmit =
+    conductAnswered && !!category && (!needsLocation || !!locationSlug) && (!needsDetail || locationDetail.trim().length > 0);
 
   const pickable = useMemo(
-    () => (analysis.isSensitive ? options.categories.filter((c) => c.isSensitive) : options.categories),
-    [analysis.isSensitive, options.categories],
+    () => (forcedSensitive ? options.categories.filter((c) => c.isSensitive) : options.categories),
+    [forcedSensitive, options.categories],
   );
 
   const send = (choice: { kind: 'new' } | { kind: 'join'; issueId: string }) => {
@@ -150,12 +157,13 @@ function Review({
       const res = await submitAction({
         draftId: analysis.draftId,
         choice,
-        categorySlug: categorySlug || null,
+        categorySlug: effectiveCategorySlug || null,
         subcategorySlug: subcategorySlug || null,
         locationSlug: locationSlug || null,
         locationDetail: locationDetail.trim() || null,
         isAnonymous,
         isConfidential: isConfidential || sensitive,
+        ...(askConduct && aboutConduct !== null ? { aboutPersonConduct: aboutConduct } : {}),
       });
       if (res.ok) onDone(res.data);
       else if (/took a while/.test(res.error)) onExpired();
@@ -174,6 +182,39 @@ function Review({
           <ArrowLeft className="size-3.5" aria-hidden /> Edit
         </button>
       </div>
+
+      {askConduct && (
+        <fieldset className="card p-5">
+          <legend className="sr-only">Is this about a person&apos;s behaviour?</legend>
+          <p className="font-semibold">One quick question first</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Our assistant is unavailable right now. Is this about how a person is treating you or someone else, for example harassment, ragging,
+            bullying, threats or discrimination?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {[
+              { value: true, label: 'Yes, it’s about someone’s behaviour' },
+              { value: false, label: 'No, it’s about a place, a service or a system' },
+            ].map((o) => (
+              <label
+                key={String(o.value)}
+                className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+                  aboutConduct === o.value ? 'border-brand-500 bg-brand-50' : 'border-slate-300'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="about-conduct"
+                  className="size-4 accent-brand-700"
+                  checked={aboutConduct === o.value}
+                  onChange={() => setAboutConduct(o.value)}
+                />
+                {o.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {analysis.crisis && (
         <div role="alert" className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
@@ -199,7 +240,7 @@ function Review({
         </div>
       )}
 
-      {!sensitive && analysis.candidates.length > 0 && (
+      {!sensitive && conductAnswered && analysis.candidates.length > 0 && (
         <section className="card p-5">
           <h2 className="flex items-center gap-2 font-semibold">
             <Users className="size-5 text-brand-600" aria-hidden /> Already reported?
@@ -239,8 +280,10 @@ function Review({
       )}
 
       <section className="card p-5">
-        <h2 className="font-semibold">{analysis.candidates.length > 0 && !sensitive ? 'Or report it as a new problem' : 'Check the details'}</h2>
-        {!analysis.aiAvailable && (
+        <h2 className="font-semibold">
+          {analysis.candidates.length > 0 && !sensitive && conductAnswered ? 'Or report it as a new problem' : 'Check the details'}
+        </h2>
+        {!analysis.aiAvailable && !forcedSensitive && (
           <p className="mt-2 flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <AlertTriangle className="size-4 shrink-0" aria-hidden /> Our assistant is unavailable right now, so please pick the category yourself.
           </p>
@@ -257,8 +300,8 @@ function Review({
             <select
               id="category"
               className="input"
-              value={categorySlug}
-              disabled={analysis.isSensitive}
+              value={effectiveCategorySlug}
+              disabled={forcedSensitive}
               onChange={(e) => {
                 setCategorySlug(e.target.value);
                 setSubcategorySlug('');

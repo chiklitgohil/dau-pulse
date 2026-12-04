@@ -86,6 +86,8 @@ async function main() {
         categorySlug: a.categorySlug ?? 'other',
         locationSlug: a.locationSlug ?? (a.needsLocation ? (fallbackLocation ?? 'elsewhere') : null),
         locationDetail: a.needsLocation && !a.locationSlug && !fallbackLocation ? 'demo' : null,
+        // If the AI was down for this one, answer the safety question the way a student would.
+        ...(!a.aiAvailable && !a.isSensitive ? { aboutPersonConduct: /senior|harass|ragg/i.test(text) } : {}),
       });
       console.log(`${result.joined ? '  + joined' : '  ✓ new   '} DP-${result.issueNumber}  ${a.isSensitive ? '[sensitive] ' : ''}${a.title}`);
       await new Promise((r) => setTimeout(r, 6500)); // stay under free-tier rate limits

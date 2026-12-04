@@ -62,6 +62,18 @@ describe('sensitive reports', () => {
     expect(alert?.body).not.toMatch(/senior/i);
   });
 
+  it('the grievance category is always sensitive, even if the AI forgets to flag it', async () => {
+    const s = await env.user('s@dau.ac.in');
+    const other = await env.user('o@dau.ac.in');
+    const a = await analyzeReport(env.deps, s, { text: 'two guys had a shouting match in the cafeteria queue', channel: 'web' });
+    expect(a.isSensitive).toBe(true);
+    // Even a client that sends no category back must not create a public grievance issue.
+    const r = await submitReport(env.deps, s, { draftId: a.draftId, choice: { kind: 'new' } });
+    const [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
+    expect(issue).toMatchObject({ isSensitive: true, isConfidential: true, departmentId: await env.dept('grievance') });
+    expect(await listPublicBoard(env.db, other, {}, env.clock.now())).toHaveLength(0);
+  });
+
   it('the keyword tripwire catches what the AI misses', async () => {
     const s = await env.user('s@dau.ac.in');
     // FakeClassifier does not flag this as sensitive.
@@ -211,6 +223,49 @@ describe('reclassify & merge', () => {
     expect(mergedMails).toEqual(['a@dau.ac.in', 'b@dau.ac.in', 'c@dau.ac.in']);
     expect((await getReporterIssue(env.db, b, t.number)).myReport).not.toBeNull();
     await expect(mergeIssues(env.deps, itStaff, dupe.issueId, target.issueId)).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});
+
+describe('merging the older issue into the newer one', () => {
+  it('clears the newer issue’s duplicate flag instead of pointing it at itself', async () => {
+    const itStaff = await env.user('it@dau.ac.in', 'staff', 'it');
+    const older = await report(await env.user('a@dau.ac.in'), 'wifi not working in hostel B');
+    const newer = await report(await env.user('b@dau.ac.in'), 'internet is down in hostel B'); // filed as new → flagged
+    let [n] = await env.db.select().from(issues).where(eq(issues.id, newer.issueId));
+    expect(n.possibleDuplicateOfId).toBe(older.issueId);
+
+    await mergeIssues(env.deps, itStaff, older.issueId, newer.issueId);
+    [n] = await env.db.select().from(issues).where(eq(issues.id, newer.issueId));
+    expect(n.possibleDuplicateOfId).toBeNull();
+    const d = await getStaffIssue(env.db, itStaff, newer.issueId);
+    expect(d.similar.some((s) => s.id === newer.issueId)).toBe(false);
+    expect(d.mergedFrom.map((m) => m.id)).toEqual([older.issueId]);
+  });
+});
+
+describe('staff "possible duplicates" panel', () => {
+  // A unit vector with cosine `sim` to e0.
+  const vec = (sim: number) => {
+    const v = new Array(768).fill(0);
+    v[0] = sim;
+    v[1] = Math.sqrt(1 - sim * sim);
+    return v;
+  };
+  const base = new Array(768).fill(0).map((_, i) => (i === 0 ? 1 : 0));
+
+  it('uses the measured thresholds and the same-place rule (no 80%-similar noise)', async () => {
+    const s = await env.user('s@dau.ac.in');
+    const admin = await env.user('dean@dau.ac.in', 'admin');
+    const wifi = await report(s, 'wifi not working in hostel B'); // it / hostel-b
+    const sameCatClose = await report(await env.user('a@dau.ac.in'), 'internet very slow in hostel B'); // it / hostel-b
+    const otherCatMid = await report(await env.user('b@dau.ac.in'), 'mess food is cold every night'); // mess / mess
+
+    await env.db.update(issues).set({ embedding: base, possibleDuplicateOfId: null }).where(eq(issues.id, wifi.issueId));
+    await env.db.update(issues).set({ embedding: vec(0.87), possibleDuplicateOfId: null }).where(eq(issues.id, sameCatClose.issueId));
+    await env.db.update(issues).set({ embedding: vec(0.86), locationId: null }).where(eq(issues.id, otherCatMid.issueId));
+
+    const d = await getStaffIssue(env.db, admin, wifi.issueId);
+    expect(d.similar.map((x) => x.id)).toEqual([sameCatClose.issueId]); // 0.86 in another category is below strongMatch
   });
 });
 

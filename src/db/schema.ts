@@ -137,6 +137,12 @@ export const issues = pgTable(
     /** Reporter asked for it to stay off the public board. */
     isConfidential: boolean('is_confidential').notNull().default(false),
     needsTriage: boolean('needs_triage').notNull().default(false),
+    /**
+     * Filed while the AI was down: the title is the raw text (may name other people) and nothing
+     * has checked it for sensitive content yet. Kept off the board and out of matching until the
+     * backfill job has classified it.
+     */
+    awaitingAi: boolean('awaiting_ai').notNull().default(false),
     reporterCount: integer('reporter_count').notNull().default(0),
     assigneeId: uuid('assignee_id').references(() => users.id),
     /** Set when a reporter chose "new issue" although a similar open issue existed. Staff can merge. */

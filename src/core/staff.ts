@@ -1,4 +1,4 @@
-import { and, eq, isNull, notExists, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import type { Db } from '@/db/client';
@@ -261,7 +261,10 @@ export async function mergeIssues(deps: Deps, actor: Actor, sourceId: string, ta
         reporterCount,
         signals,
         urgency,
+        // Deliberately keeps the EARLIEST report's clock: merging must never reset an overdue deadline.
         dueAt: nextDueAt(createdAt, urgency, target.dueAt),
+        // If the target was flagged as a duplicate of the source, that question is now answered.
+        possibleDuplicateOfId: target.possibleDuplicateOfId === source.id ? null : target.possibleDuplicateOfId,
         updatedAt: now,
       })
       .where(eq(issues.id, target.id));
@@ -275,11 +278,12 @@ export async function mergeIssues(deps: Deps, actor: Actor, sourceId: string, ta
         updatedAt: now,
       })
       .where(eq(issues.id, source.id));
-    // Anything else that pointed at the source as a possible duplicate now points at the target.
+    // Anything else that pointed at the source as a possible duplicate now points at the target
+    // (never the target itself: an issue can't be a duplicate of itself).
     await tx
       .update(issues)
       .set({ possibleDuplicateOfId: target.id })
-      .where(and(eq(issues.possibleDuplicateOfId, source.id), isNull(issues.mergedIntoId)));
+      .where(and(eq(issues.possibleDuplicateOfId, source.id), isNull(issues.mergedIntoId), ne(issues.id, target.id)));
 
     await tx.insert(issueEvents).values([
       {

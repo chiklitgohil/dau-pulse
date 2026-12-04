@@ -5,6 +5,8 @@ type IssueAccess = {
   isSensitive: boolean;
   isConfidential: boolean;
   mergedIntoId: string | null;
+  /** Filed while the AI was down; not yet checked or summarised. */
+  awaitingAi?: boolean;
 };
 
 /**
@@ -37,7 +39,7 @@ export function canStaffAccessIssue(actor: Actor | null, issue: IssueAccess): bo
 
 /** Shown on the public board and offered to other students as a "same issue?" match. */
 export function isPublicIssue(issue: IssueAccess): boolean {
-  return !issue.isSensitive && !issue.isConfidential && issue.mergedIntoId === null;
+  return !issue.isSensitive && !issue.isConfidential && issue.mergedIntoId === null && !issue.awaitingAi;
 }
 
 export function canReporterViewIssue(issue: IssueAccess, isReporter: boolean): boolean {

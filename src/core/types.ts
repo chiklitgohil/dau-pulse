@@ -73,11 +73,13 @@ export type CoreConfig = {
 };
 
 export const defaultCoreConfig: CoreConfig = {
-  // gemini-embedding-001 @768 dims on AI summaries: same-issue pairs measured 0.83–0.95 in
-  // `npm run eval`, unrelated pairs ≈0.75. "Possible" matches are only suggestions the student
-  // confirms, so they lean towards recall. Re-tune with a full eval on real data.
-  strongMatch: 0.9,
-  possibleMatch: 0.84,
+  // Measured 2026-12-04 (`npm run eval`, 121 messages, 2,098 comparable pairs, 44 true duplicates,
+  // gemini-embedding-001 @768 on AI summaries, same category):
+  //   0.91 → precision 100%, recall 52%   (strong: safe to highlight / flag for staff)
+  //   0.85 → precision  65%, recall 98%   (possible: shown to the student, who confirms)
+  // Suggestions are confirmed by a person, so "possible" favours recall. Re-tune on real data.
+  strongMatch: 0.91,
+  possibleMatch: 0.85,
   triageConfidence: 0.55,
   matchWindowDays: 45,
   draftTtlMinutes: 30,

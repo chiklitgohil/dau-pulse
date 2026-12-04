@@ -24,7 +24,22 @@ const SENSITIVE_PATTERNS: Array<[label: string, re: RegExp]> = [
   ['inappropriate', /\binappropriate\b|\bvulgar\b|\bobscene\b|\blewd\b/i],
   ['caste-religion', /\bcaste\b|\breligion\b[^.!?]{0,40}\b(?:mock|insult|abuse|tease|comment)/i],
   // The student asks for confidentiality: by policy that goes to the committee.
-  ['confidential-request', /\bkeep (?:this|it) (?:confidential|private|secret)\b|\bconfidential(?:ly)?\b|\bdon'?t (?:reveal|share|disclose) my (?:name|identity)\b/i],
+  [
+    'confidential-request',
+    /\bkeep (?:this|it) (?:confidential|private|secret)\b|\bconfidential(?:ly)?\b|\bdon'?t (?:reveal|share|disclose) my (?:name|identity)\b|\bstay between (?:me|us) and\b/i,
+  ],
+  // Added 2026-12-04 after the held-out set showed keywords alone caught 1/13. These are broad
+  // families of phrasing, not copies of the test sentences. The AI remains the main detector.
+  ['unwanted-touch', /\btouch(?:es|ed|ing)?\s+(?:me|her|him|us|them|girls?|boys?|students?|women|juniors?)|\bwhen (?:we|i) (?:are|am|was|were) changing\b|\bwhile (?:we|i) (?:are|am|was|were) changing\b/i],
+  ['made-to-perform', /\bma(?:ke|kes|de|king)\s+(?:them|us|me|juniors?|freshers?)\s+(?:sing|dance|stand|kneel|bow|strip|crawl|do push[\s-]?ups)\b/i],
+  ['juniors-forced', /\b(?:freshers?|juniors?|first[\s-]?years?)\b[^.!?]{0,30}\b(?:forced|made|ordered) to\b/i],
+  ['uncomfortable', /\b(?:feel|felt|feeling|makes? me|made me)\s+(?:very |really |so |extremely )?uncomfortable\b/i],
+  ['fear-of-retaliation', /\b(?:scared|afraid|fear)\b[^.!?]{0,40}\b(?:find out|know it was me|tell|report|complain)\b|\bfind out it was me\b/i],
+  ['image-abuse', /\b(?:private|personal|intimate|morphed|nude)\s+(?:photos?|pics?|pictures|videos?)\b|\bnudes\b/i],
+  ['identity-teasing', /\bskin colou?r\b|\b(?:people|students|those) from (?:my|our|his|her) (?:state|region|religion|community|caste)\b/i],
+  ['stalking-signs', /\bblocked (?:him|her|them)\b|\b(?:waits?|waiting|stands?|standing) outside (?:my|the|our)\b[^.!?]{0,40}\bevery (?:day|night|evening|morning)\b/i],
+  // Hinglish / Gujarati: pareshaan (harass), chidhana (tease), heran (Gujarati: harass), intro (ragging ritual)
+  ['hinglish-gujarati', /\bpareshaa?n\b|\bchidha(?:te|ta|ti|na|ya|o)\b|\bheran\b|\bintro\b[^.!?]{0,40}\bseniors?\b|\bseniors?\b[^.!?]{0,60}\bintro\b/i],
 ];
 
 const CRISIS_PATTERNS: RegExp[] = [
@@ -35,6 +50,8 @@ const CRISIS_PATTERNS: RegExp[] = [
   /\bself[\s-]?harm/i,
   /\bhurt(?:ing)? myself\b/i,
   /\bmarna chahta\b|\bmarna chahti\b|\bjeena nahi\b/i,
+  // Indirect phrasings (added after the held-out set).
+  /\bbetter off without me\b|\bno (?:point|reason) (?:in |to )?(?:living|live|going on)\b|\bcan'?t go on\b|\bnever wake up\b|\bdisappear forever\b/i,
 ];
 
 export type TripwireResult = {

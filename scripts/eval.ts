@@ -5,6 +5,7 @@ import { EMBEDDING_DIMENSIONS } from '@/db/schema';
 import { seedTaxonomy } from '@/db/seed';
 import { SENSITIVE_CATEGORY_SLUG } from '@/config/taxonomy';
 import { GeminiClassifier, GeminiEmbedder } from '@/core/ai/gemini';
+import { aiSaysSensitive } from '@/core/intake';
 import { redactPersonalData } from '@/core/redact';
 import { checkTripwire } from '@/core/sensitive';
 import { loadTaxonomy } from '@/core/taxonomy';
@@ -33,6 +34,8 @@ type Example = {
   location: Expect<string | null>;
   sensitive: boolean;
   group: string | null;
+  /** Which fixture file it came from (set by the loader). */
+  source?: string;
 };
 type Outcome = {
   ex: Example;
@@ -50,7 +53,12 @@ const pct = (n: number, d: number) => (d === 0 ? '  n/a' : `${((100 * n) / d).to
 async function main() {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY is required for the eval');
-  const file = arg('file') ?? path.join('fixtures', 'eval', 'reports.jsonl');
+  // One or more files, comma-separated. Duplicate groups are only compared within a file.
+  const files = (arg('file') ?? [path.join('fixtures', 'eval', 'reports.jsonl'), path.join('fixtures', 'eval', 'heldout.jsonl')].join(','))
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean);
+  const file = files.join(', ');
   const limit = Number(arg('limit') ?? Infinity);
   const models = (arg('model') ?? process.env.GEMINI_MODELS ?? 'gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite')
     .split(',')
@@ -66,11 +74,15 @@ async function main() {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   };
 
-  const examples: Example[] = fs
-    .readFileSync(file, 'utf8')
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l))
+  const examples: Example[] = files
+    .flatMap((f) =>
+      fs
+        .readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((l) => l.trim())
+        .map((l) => ({ ...(JSON.parse(l) as Example), source: path.basename(f) })),
+    )
+    .map((e) => ({ ...e, group: e.group ? `${e.source}:${e.group}` : null }))
     .slice(0, limit);
 
   const { db, close } = await createPgliteDb();
@@ -100,7 +112,7 @@ async function main() {
         } catch (err) {
           error = err instanceof Error ? err.message : String(err);
         }
-        const sensitive = tw.sensitive || !!c?.isSensitive;
+        const sensitive = tw.sensitive || aiSaysSensitive(c); // same rule as the app
         outcomes[i] = { ex, c, error, ms: Date.now() - t0, tripwire: tw.matched, sensitive, routed: sensitive ? SENSITIVE_CATEGORY_SLUG : (c?.categorySlug ?? null) };
         process.stdout.write(`\r  ${++done}/${examples.length}`);
       }
@@ -164,22 +176,47 @@ async function main() {
   for (const b of buckets) console.log(`  ${b.range}   n=${String(b.n).padStart(3)}   accuracy ${b.accuracy === null ? '  n/a' : pct(b.accuracy * 100, 100)}`);
   console.log(`\nLATENCY  p50 ${q(0.5)} ms   p95 ${q(0.95)} ms   models used: ${byModel.map(([m, n]) => `${m}×${n}`).join(', ')}`);
 
+  // Per model and per file: fallbacks answer some messages, so accuracy must be read per model.
+  console.log('\nBY MODEL   (routed category accuracy · sensitive caught by AI)');
+  for (const [model] of byModel) {
+    const mine = valid.filter((o) => o.c!.model === model);
+    const minePos = mine.filter((o) => o.ex.sensitive);
+    console.log(
+      `  ${model.padEnd(24)} ${pct(mine.filter((o) => ok(o.ex.category, o.routed)).length, mine.length)} of ${mine.length}   sensitive ${minePos.filter((o) => o.c!.isSensitive).length}/${minePos.length}`,
+    );
+  }
+  if (files.length > 1) {
+    console.log('\nBY FILE    (routed category · sensitive recall: AI or keywords | AI alone | keywords alone · false alarms)');
+    for (const src of [...new Set(outcomes.map((o) => o.ex.source))]) {
+      const mine = outcomes.filter((o) => o.ex.source === src);
+      const v = mine.filter((o) => o.c);
+      const p = mine.filter((o) => o.ex.sensitive);
+      const n = mine.filter((o) => !o.ex.sensitive);
+      console.log(
+        `  ${String(src).padEnd(16)} ${pct(v.filter((o) => ok(o.ex.category, o.routed)).length, v.length)} · ${p.filter((o) => o.sensitive).length}/${p.length} | ${p.filter((o) => o.c?.isSensitive).length}/${p.length} | ${p.filter((o) => o.tripwire.length).length}/${p.length} · ${n.filter((o) => o.sensitive).length}/${n.length}`,
+      );
+    }
+  }
+
   const mistakes = valid
     .filter((o) => !ok(o.ex.category, o.routed) || (!o.ex.sensitive && !ok(o.ex.location, o.c!.locationSlug)))
     .map((o) => ({
       id: o.ex.id,
       text: o.ex.text,
+      model: o.c!.model,
       expected: { category: o.ex.category, location: o.ex.location },
       got: { category: o.routed, location: o.c!.locationSlug, confidence: o.c!.confidence },
     }));
   if (mistakes.length) {
     console.log('\nMISTAKES');
     for (const m of mistakes) {
-      console.log(`  [${m.id}] ${m.text.slice(0, 70)}`);
+      console.log(`  [${m.id}] (${m.model}) ${m.text.slice(0, 70)}`);
       console.log(`        expected ${JSON.stringify(m.expected)}  got ${JSON.stringify(m.got)}`);
     }
   }
-  for (const o of pos.filter((o) => !o.sensitive)) console.log(`\n  ⚠ MISSED SENSITIVE [${o.ex.id}] ${o.ex.text}`);
+  for (const o of pos.filter((o) => !o.sensitive)) {
+    console.log(`\n  ⚠ MISSED SENSITIVE [${o.ex.id}] (${o.c?.model ?? `error: ${o.error?.slice(0, 60)}`}) ${o.ex.text}`);
+  }
 
   // ── Duplicate matching ──
   const items = valid.filter((o) => !o.sensitive);

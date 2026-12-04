@@ -105,7 +105,7 @@ export async function analyzeReport(
     console.error('[intake] classification failed; report will need triage', classificationError);
   }
 
-  const isSensitive = tripwire.sensitive || !!classification?.isSensitive;
+  const isSensitive = tripwire.sensitive || aiSaysSensitive(classification);
 
   // Sensitive reports are never matched against (or shown next to) other students' issues.
   let embedding: number[] | null = null;
@@ -192,6 +192,7 @@ async function findCandidates(
         isNull(issues.mergedIntoId),
         eq(issues.isSensitive, false),
         eq(issues.isConfidential, false),
+        eq(issues.awaitingAi, false),
         isNotNull(issues.embedding),
         gt(issues.createdAt, since),
         // Two different places are two different problems.
@@ -245,8 +246,18 @@ export const submitInputSchema = z.object({
   locationDetail: z.string().max(120).nullish(),
   isAnonymous: z.boolean().default(false),
   isConfidential: z.boolean().default(false),
+  /**
+   * Asked only when the AI was unavailable: "Is this about how a person is treating you or someone
+   * else?" Keywords alone miss most sensitive reports, so the student is the safety check.
+   */
+  aboutPersonConduct: z.boolean().optional(),
 });
 export type SubmitInput = z.input<typeof submitInputSchema>;
+
+/** Whether the reporter must answer `aboutPersonConduct` for this analysis. */
+export function needsConductQuestion(a: { aiAvailable: boolean; isSensitive: boolean }): boolean {
+  return !a.aiAvailable && !a.isSensitive;
+}
 
 export type SubmitResult = { issueId: string; issueNumber: number; joined: boolean; isSensitive: boolean };
 
@@ -277,9 +288,17 @@ export async function submitReport(deps: Deps, actor: Actor, rawInput: SubmitInp
       .returning({ id: drafts.id });
     if (claimed.length === 0) throw new UserError('conflict', 'This report was already submitted.');
 
-    // Sensitive if the tripwire or the AI says so, or the student chose the grievance category themselves.
+    const aiAvailable = analysis.classification !== null;
+    if (needsConductQuestion({ aiAvailable, isSensitive: analysis.tripwire.sensitive }) && input.aboutPersonConduct === undefined) {
+      throw new UserError('invalid_input', 'Please say whether this is about how someone is treating you or others.');
+    }
+    // Sensitive if the tripwire or the AI says so, or the student says so (grievance category, or
+    // "yes, it's about someone's behaviour" when the AI was down).
     const isSensitive =
-      analysis.tripwire.sensitive || !!analysis.classification?.isSensitive || input.categorySlug === SENSITIVE_CATEGORY_SLUG;
+      analysis.tripwire.sensitive ||
+      aiSaysSensitive(analysis.classification) ||
+      input.categorySlug === SENSITIVE_CATEGORY_SLUG ||
+      (!aiAvailable && input.aboutPersonConduct === true);
     const ai = reportAi(analysis);
 
     if (input.choice.kind === 'join') {
@@ -402,6 +421,8 @@ async function createIssue(
       isSensitive: p.isSensitive,
       isConfidential: p.isSensitive || input.isConfidential,
       needsTriage,
+      // No AI summary yet: keep the raw text off the board until the backfill has classified it.
+      awaitingAi: !p.isSensitive && !classification,
       reporterCount: 1,
       possibleDuplicateOfId: p.isSensitive ? null : (p.analysis.topCandidate?.issueId ?? null),
       embedding: p.isSensitive ? null : p.analysis.embedding,
@@ -533,6 +554,15 @@ async function assertReportRateLimit(deps: Deps, actor: Actor, now: Date) {
 
 function assertActive(actor: Actor) {
   if (!actor.active) throw new UserError('forbidden', 'Your account is disabled.');
+}
+
+/**
+ * The AI counts as flagging a report sensitive if it says so OR files it under the grievance
+ * category. The eval caught the model picking "grievance" with isSensitive=false; the grievance
+ * category must never produce a public issue.
+ */
+export function aiSaysSensitive(c: Pick<Classification, 'isSensitive' | 'categorySlug'> | null | undefined): boolean {
+  return !!c && (c.isSensitive || c.categorySlug === SENSITIVE_CATEGORY_SLUG);
 }
 
 function pickSignals(c: Classification): IssueSignals {

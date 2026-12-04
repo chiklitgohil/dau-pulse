@@ -62,7 +62,15 @@ Model fallbacks: `GEMINI_MODELS` are tried in order, and transient errors are re
 The issue summary is embedded (`gemini-embedding-001`, 768 dims) and compared by cosine similarity against open issues from the last 45 days. Different known places never match. Matches in the same category are shown above `possibleMatch`, and cross-category matches only above `strongMatch`. The student chooses "same problem" or "new". If they choose "new" despite a match, the issue is flagged as a possible duplicate, and staff can merge it in one click. Merging moves the reports, recounts reporters, recomputes urgency and tells the merged issue's reporters where to follow it. Thresholds are measured with `npm run eval`.
 
 ### 3.4 Sensitive reports
-A report is sensitive if **any** of these is true: the AI says so, the keyword tripwire fires (`sensitive.ts`, tuned to catch everything, Hinglish included), or the student picks the Grievance category. Then:
+A report is sensitive if **any** of these is true:
+- the AI flags it, or files it under Grievance
+- the keyword tripwire fires (`sensitive.ts`, Hinglish and Gujarati included)
+- the student picks the Grievance category
+- **when the AI is unavailable**, the student answers "yes" to the required question "Is this about how a person is treating you or someone else?"
+
+Keywords alone are a weak net: on fresh messages they caught 1 of 13 sensitive reports (eval of 2026-12-04), while the AI caught all of them. That is why the question exists. Reports filed without the AI are also kept off the board and out of matching (`awaiting_ai`) until the backfill job classifies them.
+
+Once a report is sensitive:
 - It goes to the Grievance & Anti-Ragging Committee regardless of its topic.
 - Only members of that team can see it. Admins are deliberately excluded; the committee decides what to escalate.
 - It is never on the board, never offered as a match, and never embedded.

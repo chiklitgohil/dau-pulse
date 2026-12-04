@@ -18,7 +18,13 @@ async function reportWhileAiDown(actor: Actor, text: string, categorySlug: strin
   env.classifier.failing = true;
   env.embedder.failing = true;
   const a = await analyzeReport(env.deps, actor, { text, channel: 'web' });
-  const r = await submitReport(env.deps, actor, { draftId: a.draftId, choice: { kind: 'new' }, categorySlug, locationSlug });
+  const r = await submitReport(env.deps, actor, {
+    draftId: a.draftId,
+    choice: { kind: 'new' },
+    categorySlug,
+    locationSlug,
+    aboutPersonConduct: false,
+  });
   env.classifier.failing = false;
   env.embedder.failing = false;
   return r;
@@ -37,10 +43,13 @@ describe('AI backfill', () => {
     expect(issue.embedding).toBeNull();
     expect(issue.title).toBe('internet dead in H-B since morning');
 
+    expect(issue.awaitingAi).toBe(true);
+
     expect(await backfillMissingAi(env.deps)).toEqual({ enriched: 1, failed: 0 });
     [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
     expect(issue.title).toBe('Wi-Fi down in Hostel B');
     expect(issue.embedding).not.toBeNull();
+    expect(issue.awaitingAi).toBe(false); // now has a neutral summary, so it may go on the board
     expect(issue.possibleDuplicateOfId).toBe(existing.issueId);
     const [rep] = await env.db.select().from(reports).where(eq(reports.issueId, r.issueId));
     expect(rep.ai).toMatchObject({ categorySlug: 'it', backfilled: true });
@@ -68,7 +77,13 @@ describe('AI backfill', () => {
     const s = await env.user('s@dau.ac.in');
     env.classifier.failing = true; // embeddings have their own quota and kept working
     const a = await analyzeReport(env.deps, s, { text: 'mess food is cold every night', channel: 'web' });
-    const r = await submitReport(env.deps, s, { draftId: a.draftId, choice: { kind: 'new' }, categorySlug: 'mess', locationSlug: 'mess' });
+    const r = await submitReport(env.deps, s, {
+      draftId: a.draftId,
+      choice: { kind: 'new' },
+      categorySlug: 'mess',
+      locationSlug: 'mess',
+      aboutPersonConduct: false,
+    });
     env.classifier.failing = false;
     let [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
     expect(issue.embedding).not.toBeNull();

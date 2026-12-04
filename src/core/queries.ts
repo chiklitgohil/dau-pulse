@@ -15,7 +15,7 @@ import {
 } from '@/db/schema';
 import { UserError } from './errors';
 import { canReporterViewIssue, canStaffAccessIssue, isAdmin, isPublicIssue, isStaff, reporterDisplayName } from './permissions';
-import type { Actor } from './types';
+import { defaultCoreConfig, type Actor, type CoreConfig } from './types';
 
 const ACTIVE: IssueStatus[] = ['open', 'in_progress'];
 
@@ -108,7 +108,12 @@ export async function staffSummary(db: Db, actor: Actor, now: Date) {
 
 // ─── staff issue detail ─────────────────────────────────────────────────────
 
-export async function getStaffIssue(db: Db, actor: Actor, issueId: string) {
+export async function getStaffIssue(
+  db: Db,
+  actor: Actor,
+  issueId: string,
+  thresholds: Pick<CoreConfig, 'strongMatch' | 'possibleMatch'> = defaultCoreConfig,
+) {
   if (!isStaff(actor)) throw new UserError('forbidden', 'Staff access required.');
   const [issue] = await db.select().from(issues).where(eq(issues.id, issueId));
   if (!issue || !canStaffAccessIssue(actor, issue)) throw new UserError('not_found', 'Issue not found.');
@@ -183,7 +188,15 @@ export async function getStaffIssue(db: Db, actor: Actor, issueId: string) {
   if (issue.embedding && !issue.isSensitive && !issue.mergedIntoId) {
     const distance = sql<number>`${cosineDistance(issues.embedding, issue.embedding)}`.mapWith(Number);
     const rows = await db
-      .select({ id: issues.id, number: issues.number, title: issues.title, status: issues.status, reporterCount: issues.reporterCount, distance })
+      .select({
+        id: issues.id,
+        number: issues.number,
+        title: issues.title,
+        status: issues.status,
+        reporterCount: issues.reporterCount,
+        categoryId: issues.categoryId,
+        distance,
+      })
       .from(issues)
       .where(
         and(
@@ -192,18 +205,22 @@ export async function getStaffIssue(db: Db, actor: Actor, issueId: string) {
           isNull(issues.mergedIntoId),
           isNotNull(issues.embedding),
           inArray(issues.status, ACTIVE),
+          // Same rule as student suggestions: two different known places are two different problems.
+          issue.locationId ? or(isNull(issues.locationId), eq(issues.locationId, issue.locationId)) : undefined,
         ),
       )
       .orderBy(distance)
       .limit(5);
-    for (const r of rows) {
+    for (const { categoryId, ...r } of rows) {
       const similarity = 1 - r.distance;
-      if (similarity >= 0.8 || r.id === issue.possibleDuplicateOfId) {
+      const sameCategory = categoryId !== null && categoryId === issue.categoryId;
+      const close = sameCategory ? similarity >= thresholds.possibleMatch : similarity >= thresholds.strongMatch;
+      if (close || r.id === issue.possibleDuplicateOfId) {
         similar.push({ ...r, similarity: Math.round(similarity * 1000) / 1000, flagged: r.id === issue.possibleDuplicateOfId });
       }
     }
   }
-  if (issue.possibleDuplicateOfId && !similar.some((s) => s.id === issue.possibleDuplicateOfId)) {
+  if (issue.possibleDuplicateOfId && issue.possibleDuplicateOfId !== issue.id && !similar.some((s) => s.id === issue.possibleDuplicateOfId)) {
     const [dup] = await db.select().from(issues).where(eq(issues.id, issue.possibleDuplicateOfId));
     if (dup && canStaffAccessIssue(actor, dup) && !dup.mergedIntoId) {
       similar.unshift({ id: dup.id, number: dup.number, title: dup.title, status: dup.status, reporterCount: dup.reporterCount, similarity: 0, flagged: true });
@@ -247,6 +264,7 @@ export async function listPublicBoard(db: Db, actor: Actor, filters: { category?
   const conds: Array<SQL | undefined> = [
     eq(issues.isSensitive, false),
     eq(issues.isConfidential, false),
+    eq(issues.awaitingAi, false),
     isNull(issues.mergedIntoId),
     or(inArray(issues.status, ACTIVE), and(eq(issues.status, 'resolved'), gt(issues.resolvedAt, recentlyResolved))),
   ];

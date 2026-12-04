@@ -147,10 +147,12 @@ describe('analyze → submit', () => {
       choice: { kind: 'new' },
       categorySlug: 'maintenance',
       locationSlug: 'lecture-theatre',
+      aboutPersonConduct: false,
     });
     const [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
     expect(issue.title).toBe('projector in LT 2 is broken');
     expect(issue.embedding).toBeNull();
+    expect(issue.awaitingAi).toBe(true);
     const [rep] = await env.db.select().from(reports).where(eq(reports.issueId, r.issueId));
     expect(rep.categoryCorrected).toBe(false); // nothing to correct when the AI never answered
   });
@@ -222,6 +224,66 @@ describe('student choices', () => {
     await expect(
       submitReport(env.deps, s2, { draftId: a2.draftId, choice: { kind: 'join', issueId: first.issueId } }),
     ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});
+
+describe('when the AI is down', () => {
+  beforeEach(() => {
+    env.classifier.failing = true;
+  });
+
+  it('requires the "is this about someone\'s behaviour?" answer before submitting', async () => {
+    const s = await env.user('s@dau.ac.in');
+    const a = await analyzeReport(env.deps, s, { text: 'the caretaker keeps walking into our rooms', channel: 'web' });
+    expect(a.aiAvailable).toBe(false);
+    expect(a.isSensitive).toBe(false); // keywords alone miss it: that is why we ask
+    await expect(
+      submitReport(env.deps, s, { draftId: a.draftId, choice: { kind: 'new' }, categorySlug: 'hostel', locationSlug: 'girls-hostel' }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('"yes" sends it confidentially to the grievance committee', async () => {
+    const s = await env.user('s@dau.ac.in');
+    const a = await analyzeReport(env.deps, s, { text: 'the caretaker keeps walking into our rooms', channel: 'web' });
+    const r = await submitReport(env.deps, s, {
+      draftId: a.draftId,
+      choice: { kind: 'new' },
+      categorySlug: 'hostel',
+      locationSlug: 'girls-hostel',
+      aboutPersonConduct: true,
+    });
+    expect(r.isSensitive).toBe(true);
+    const [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
+    expect(issue).toMatchObject({ isSensitive: true, isConfidential: true, awaitingAi: false, departmentId: await env.dept('grievance') });
+  });
+
+  it('"no" files it normally but keeps the raw text off the board and out of matching until classified', async () => {
+    const s1 = await env.user('s1@dau.ac.in');
+    const s2 = await env.user('s2@dau.ac.in');
+    const a = await analyzeReport(env.deps, s1, { text: 'wifi not working in hostel B, Ramesh from IT never answers', channel: 'web' });
+    const r = await submitReport(env.deps, s1, {
+      draftId: a.draftId,
+      choice: { kind: 'new' },
+      categorySlug: 'it',
+      locationSlug: 'hostel-b',
+      aboutPersonConduct: false,
+    });
+    const [issue] = await env.db.select().from(issues).where(eq(issues.id, r.issueId));
+    expect(issue).toMatchObject({ isSensitive: false, awaitingAi: true, departmentId: await env.dept('it') });
+    expect(await listPublicBoard(env.db, s2, {}, env.clock.now())).toHaveLength(0);
+    await expect(reportSameIssue(env.deps, s2, r.issueId)).rejects.toMatchObject({ code: 'not_found' });
+
+    env.classifier.failing = false;
+    const a2 = await analyzeReport(env.deps, s2, { text: 'internet down in hostel B', channel: 'web' });
+    expect(a2.candidates).toEqual([]);
+  });
+
+  it('the question is not asked when the keywords already flag it', async () => {
+    const s = await env.user('s@dau.ac.in');
+    const a = await analyzeReport(env.deps, s, { text: 'seniors are ragging first years in hostel C', channel: 'web' });
+    expect(a.isSensitive).toBe(true);
+    const r = await submitReport(env.deps, s, { draftId: a.draftId, choice: { kind: 'new' } });
+    expect(r.isSensitive).toBe(true);
   });
 });
 
