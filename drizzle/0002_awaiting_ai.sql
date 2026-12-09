@@ -1,0 +1,1 @@
+ALTER TABLE "issues" ADD COLUMN "awaiting_ai" boolean DEFAULT false NOT NULL;
